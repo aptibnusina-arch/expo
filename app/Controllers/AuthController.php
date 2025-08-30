@@ -89,26 +89,80 @@ class AuthController extends ResourceController
 
     public function login() {
         $model = new AuthModel();
+
+        $rules = [
+			'id_usaha'     => 'required',
+			'username'     => 'required',
+			'password' => 'required|min_length[8]',
+		];
+
+		$errorsCustom = [
+			'id_usaha' => [
+				'required' => 'Id usaha wajib diisi.',
+			],
+			'username' => [
+				'required'   => 'Username wajib diisi.',
+			],
+			'password' => [
+				'required'   => 'Password wajib diisi.',
+				'min_length' => 'Password minimal {param} karakter.',
+			],
+		
+		];
+
+		$validation = \Config\Services::validation();
+		$validation->setRules($rules, $errorsCustom);
+
+		if (! $validation->withRequest($this->request)->run()) {
+			return $this->respond([
+				'status' => 400,
+				'error'  => $validation->getErrors(),
+			], 400);
+		}
+
         $id_usaha = $this->request->getVar('id_usaha');
         $username = $this->request->getVar('username');
         $password = $this->request->getVar('password');
 
-        $user = $model->where('apt_id', $id_usaha)
+        $userId = $model->where('apt_id', $id_usaha)
+                      ->first();
+        $userName = $model
                       ->where('username', $username)
                       ->first();
+        if(!$userId){
+            return $this->respond([
+                'status' => 'error_id', 
+                'errors' => 'Id usaha tidak terdaftar'], 
+                401);
 
-        if (!$user || !password_verify($password, $user['password'])) {
-            return $this->fail(['message' => 'Invalid credentials'], 401);
-        }
+            } 
+
+        if (!$userName) {
+            return $this->respond([
+                'status' => 'error_us', 
+                'errors' => 'username tidak terdaftar'], 
+                401);
+            }    
+
+        if (!password_verify($password, $userId['password'])) {
+                return $this->respond([
+                    'status' => 'error_ps', 
+                    'errors' => 'password salah'], 
+                    401);
+            }               
+
+        // if (!$user || !password_verify($password, $user['password'])) {
+        //     return $this->fail(['message' => 'Invalid credentials'], 401);
+        // }
 
         $payload = [
             "iss" => "ci4-api",
             "iat" => time(),
             "exp" => time() + 3600, // 1 jam
             "data" => [
-                "id"       => $user['id_apotek'],
-                "id_usaha" => $user['apt_id'],
-                "username" => $user['username']
+                "id"       => $userId['id_apotek'],
+                "id_usaha" => $userId['apt_id'],
+                "username" => $userId['username']
             ]
         ];
 
